@@ -1,22 +1,20 @@
-const CACHE_NAME = 'audiolux-ghpages-v3';
-const SHELL_ASSETS = [
+const CACHE_NAME = 'audiolux-gh-v4';
+const ASSETS = [
   './',
   './index.html',
   './manifest.json',
-  './icons/apple-touch-icon.png',
-  './icons/icon-192.png',
-  './icons/icon-512.png'
+  './apple-touch-icon.png?v=4',
+  './icon-192.png?v=4',
+  './icon-512.png?v=4'
 ];
 
-self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(SHELL_ASSETS).catch(() => {}))
-  );
+self.addEventListener('install', (e) => {
+  e.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(ASSETS)).catch(() => {}));
   self.skipWaiting();
 });
 
-self.addEventListener('activate', (event) => {
-  event.waitUntil(
+self.addEventListener('activate', (e) => {
+  e.waitUntil(
     caches.keys().then((keys) =>
       Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
     )
@@ -24,24 +22,10 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
-self.addEventListener('fetch', (event) => {
-  const url = event.request.url;
-  // Never intercept external API calls (Gemini, Google Cloud, ElevenLabs, Gutendex, CDNs)
-  if (!url.startsWith(self.location.origin)) {
-    return;
-  }
-  event.respondWith(
-    caches.match(event.request).then((cached) => {
-      const networkFetch = fetch(event.request)
-        .then((res) => {
-          if (res && res.status === 200 && event.request.method === 'GET') {
-            const copy = res.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
-          }
-          return res;
-        })
-        .catch(() => cached);
-      return cached || networkFetch;
-    })
+self.addEventListener('fetch', (e) => {
+  const url = e.request.url;
+  if (!url.startsWith(self.location.origin) || e.request.method !== 'GET') return;
+  e.respondWith(
+    caches.match(e.request).then((cached) => cached || fetch(e.request))
   );
 });
